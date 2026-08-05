@@ -1,0 +1,1934 @@
+INSERT INTO inventory (
+    product_id, available_quantity, reserved_quantity,
+    version, created_at, updated_at
+)
+VALUES
+(
+    'c5b9c2d1-7c79-5ed5-ace0-e4418063180b',
+    19,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '0f5c71e3-4a46-5806-a90b-b8936f9d945c',
+    30,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '7d4267f3-e9e6-53ff-9a19-6fddea38e01a',
+    41,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '131564e6-f4b8-544f-bcfb-00542b8d8bff',
+    52,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'd3a81a80-7dd1-5854-a3ce-93e60e1474df',
+    63,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '9d13c721-7e1f-500a-b4f8-5ccfaaaa937e',
+    74,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'ce066c8b-f06e-547d-a6bd-fa002ce94660',
+    85,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'c3885e92-d4bc-56dd-baca-558a7ae349ac',
+    96,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '1b86a8a9-66e3-5ad4-bd0f-96e13790bb56',
+    14,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'f4b1dfdf-3392-5ee2-96c8-7ed3690115b5',
+    25,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '72665e7c-4171-588d-95d6-45a94f96060b',
+    36,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'd841fe3f-29fd-505a-bf15-d761ddc5f1d6',
+    47,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '841077ad-a248-50f4-93e2-ea4c5262755b',
+    58,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '71ea9713-5aae-587d-8fcf-822307dcaf51',
+    69,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '135ed9e0-eb81-5088-b0ef-48f6d66bb524',
+    80,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'e4d895cc-92f5-5464-9d5f-bbfcb67f0fe8',
+    91,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'e8a8444a-e8d0-551f-8943-2c29df790fa2',
+    9,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '80f951af-3218-5ffb-8901-f8ac4ebf2b49',
+    20,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '394c97e0-ac55-543d-ba9a-5a85151d7839',
+    31,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '81801af1-9b2b-5f6e-ad88-bcf78875020b',
+    42,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '42a0bd96-e1f2-5b56-b00c-fe1437e2fba1',
+    53,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'f0b790f7-8b9b-5b56-9882-0aa8b723e947',
+    64,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '63a2b691-9007-5b5a-b752-7335e06ae21b',
+    75,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '6544aa1d-860b-5878-a428-59ec7cae1719',
+    86,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '0d9c1e98-01c8-5ffe-bc68-323c0a4b2fc4',
+    97,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '3254d19d-d2bd-5df8-a708-26f3dd88c299',
+    15,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '8fb60c0e-2835-5ffb-a2a7-62e93e551a2f',
+    26,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '6f04996f-a7c4-5e6c-8c52-0fd1bd61631f',
+    37,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '2a2cb8c3-a0a1-55da-afa7-eda51baa6d31',
+    48,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '0016f58e-c092-5a5f-937e-66d0d2192174',
+    59,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '8bd21057-fea5-5454-b4ba-7700be6b0ca9',
+    70,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '2ccb0fb2-c067-5329-9866-771916c3d037',
+    81,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'd66e9cc0-c57c-524d-9c7e-ae476cd82baf',
+    92,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'b356eac7-0705-58d8-95b4-1ef047eb35c2',
+    10,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'fd7e4187-1a7a-54ce-91aa-ea23654a0360',
+    21,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '247312f5-3f09-5e3c-9bde-0942d4057e33',
+    32,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'ad2902d1-61e6-5f16-b12c-c0e9c9616182',
+    43,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'c06b955f-b5ee-5e36-8e42-d205124ed3eb',
+    54,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '2cb734af-ddd1-5d1c-94bb-5034389b366f',
+    65,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '7698cb84-ebe5-5266-9fcd-d197cc3ae2a7',
+    76,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'a0b1887d-d0a0-5849-baf9-a87d3ed12107',
+    87,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'a799b349-abe6-5cfd-8cda-6b622c7d8c6d',
+    98,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '1006cc59-c377-591e-a6d4-767e2ce6ba0d',
+    16,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '369d0cdf-55cd-5d05-969b-038e44f12ff7',
+    27,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '99f8cd48-8b0a-5f40-bab8-c978267d2d6a',
+    38,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '66de6e72-be18-5dda-9840-c9841c85496c',
+    49,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '5e74edeb-05a4-5048-95b9-d74272b0c3d6',
+    60,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'eddfca31-5bb6-5a06-ad26-21c7cf2c8bfc',
+    71,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'b09842ff-42a9-5dea-80be-28e6eaffe83e',
+    82,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'f4d35310-0069-5eee-959e-05d8a385894f',
+    93,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '2ad870f7-9875-560c-b613-ceee25f8a4a1',
+    11,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'ee68f33e-2cc1-524f-a01e-8aae78791737',
+    22,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'a408f037-311a-531a-a2c3-cf59a07716ec',
+    33,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'dfb51bb3-2541-5039-a121-25c4b639b5c9',
+    44,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '32b4e528-14fc-5de6-92e0-164e0ac64342',
+    55,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '29473c0e-3d93-50cf-b63c-8c68b6aa0908',
+    66,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '1e7922e9-9c94-58e6-8626-6510c110f51f',
+    77,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '0ccb4170-4da3-57f9-a3ab-02f68fa79116',
+    88,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '2dadd274-ff0e-5c1c-9c82-9c4f86d693e4',
+    99,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '2aa35c4f-c7af-5d51-a948-be23784243c8',
+    17,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '21a4222b-50cf-5148-b74f-5f30fc1b48b2',
+    28,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '67459c7a-449e-5abc-bc9b-03ef4147b91a',
+    39,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'ff25640d-2325-56dc-9560-e56118cc81e3',
+    50,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'c4d2c159-4a05-58da-9ee5-13235ce2e16a',
+    61,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'ce6701f1-a404-5d61-bae5-65d9c661f943',
+    72,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'bdfcc987-2903-5089-b810-99db29caf14e',
+    83,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '961e3ed0-ef29-553b-b003-b05a522eda34',
+    94,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '4fada506-81a5-5440-83ec-52965a4c5bf9',
+    12,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '70a1392c-036e-5f3c-bb43-6645ce1484f3',
+    23,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'ba3df979-ea4b-5da2-a6d6-dac9269391bc',
+    34,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '76f0ac6b-924e-574e-9ca7-ced99925b401',
+    45,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '68e5fccd-3f8f-53dc-8c93-707f7b5901c3',
+    56,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'a0bcf7f1-4c4e-5c2f-bc87-630a94ae1b79',
+    67,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '76cf2296-8c9a-50e2-82be-97f25adb68f3',
+    78,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '8a7e7c14-9619-5b34-bd16-b8440ab78d73',
+    89,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'd10e3639-b75a-5d5f-adbd-d3259a473187',
+    100,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'c4dc818a-e873-5d78-8f74-2c60d3b47bc9',
+    18,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '7f261cdb-c338-55e2-a1f8-aeea1fd7cc20',
+    29,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'b5c9ffb1-1819-5251-96a6-83772ddc0304',
+    40,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'ccfd1d2b-dd0b-5858-85fb-f844f67c77f4',
+    51,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '07b04394-d9b1-5e41-8ada-41ef5c8ecce1',
+    62,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '3f57071b-6801-5650-8887-e8f5bef31ffa',
+    73,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '76a19b97-328e-5df8-a633-b292c41d10f2',
+    84,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'eee449ab-17be-5a61-969f-9d53e85a6330',
+    95,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '1bf38e43-80ef-56a6-a7e9-3ae187487c00',
+    13,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '9675c350-9796-597b-acea-5c3a8225cef3',
+    24,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'a11186df-4699-579f-994d-adcb64438237',
+    35,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '9def8c7d-dc42-5b1a-b8dd-29c37260981f',
+    46,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '17a80eb4-9f88-58c4-9aff-9868cb10bfec',
+    57,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '2119d324-3e8c-5b0b-aaba-f0a81266f3b8',
+    68,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '777e9e41-c028-51ac-acf8-4ee0e8448ebc',
+    79,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '9f035591-fee0-5dae-81cc-85a67ba923a6',
+    90,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '00f0eae1-8813-527f-a277-e8f43548ea83',
+    8,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'c60c15f0-d74c-50b7-82e7-1f4f13cd8594',
+    19,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '33db0df2-3dc6-53f7-9126-a3d9f927d988',
+    30,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'b3fa4783-c636-59c6-9339-651c4f03cc9a',
+    41,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '3c2ad566-127a-5eb9-82ed-1af3c6b2713c',
+    52,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '35fcf392-fbae-5d2f-9270-5349d7fe227b',
+    63,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'aa007ee6-a69f-5cc5-9970-1f8ae2b71c15',
+    74,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '440f3567-92d5-5a11-9b38-39902f0dcac2',
+    85,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '39f43338-947e-57e4-9be0-7adc769e1a94',
+    96,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'a557f1de-e4d3-5391-a308-132a647cc4e9',
+    14,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'c1111c01-de46-5416-9000-e8554665e05d',
+    25,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'aea64c49-ee7a-59ce-8562-b00b7c6d8937',
+    36,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'a337e4db-19dd-5941-b05f-845517d118d5',
+    47,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'ec1edd3e-7b04-5bea-a801-81757f73e798',
+    58,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '406453c3-2b15-57d0-b77b-f8626f9370ce',
+    69,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '57b2ccb6-e246-5dad-a94d-af69fed2bc18',
+    80,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '325b5405-d4c6-5c01-a5b0-78f86f8d33b5',
+    91,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '6cc1cd8c-1c6b-5e0b-af6a-dbef84d0c80e',
+    9,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'e5d2af08-da8f-5a62-90b5-96d70e59740f',
+    20,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '428bcb15-6522-55e5-9068-245d14675e9e',
+    31,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '56f15deb-b1e9-5f43-ad2f-14d625286768',
+    42,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '4a538414-a76f-5d43-9cd3-c3bd26ee7750',
+    53,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '6e7e3cfa-9a98-5d8f-8e4b-56f4cf5e2c39',
+    64,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'ce9f01c4-d625-55c7-8b69-ed1d8498211c',
+    75,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'cfc055fa-84f6-5d81-81a8-03247baf2eec',
+    86,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '434b6910-6a08-505f-a1fc-4f46d22b340f',
+    97,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'f5bfbb97-5918-51de-b114-627e1b7d29d6',
+    15,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'cdc6704d-6f92-5354-99e3-14175f5b6094',
+    26,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '1721bf1f-6e3e-531a-a5d8-f14796baec7f',
+    37,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '879b4ac1-93d0-576f-90ed-a98844d04580',
+    48,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'af382eb8-11b6-5115-89af-471ebbb69e35',
+    59,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'fe19248c-025e-5365-a3c1-c4242289f612',
+    70,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '0aa47d57-1a10-50de-973e-0b45d2426115',
+    81,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'd5fa51ed-a020-5d67-9fe2-22272bf11e6a',
+    92,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '303a0512-7cfb-5905-b61f-435e9a2bf9e3',
+    10,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'dea156a5-466f-5b39-9fa4-3d8ddbec37f8',
+    21,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '9390022a-ddb1-5067-b5c1-4aadaf6e1d53',
+    32,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '0ec93fc3-375e-504c-a3d7-83d29175aef9',
+    43,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '9f6ae8ea-d3eb-5bc7-8848-18b0a40d9faa',
+    54,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'a85a1a88-8461-560e-89bd-d654113189f6',
+    65,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '3933f211-d6e8-540f-a3e4-d8d45e256fef',
+    76,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '1c4174bc-a414-59e1-b978-d940d4bd7d91',
+    87,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '33f4331d-d6fb-5ad9-ad72-3ccd6f62836e',
+    98,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '6433bbbd-cd22-59eb-b12a-e7c0c35e239d',
+    16,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'a625c5f5-f9bf-5045-b5ea-2e3a84195983',
+    27,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'b5a7a152-a836-5bc0-90d7-ba58e6c9f241',
+    38,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'd04b7a0b-8f7b-5674-92b2-f439a1955c81',
+    49,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '303739b3-758e-5bbc-aa8a-cde7f66b39af',
+    60,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '5b3ae50b-ae64-5ae2-8fe6-37dcb7d3d348',
+    71,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'fc442784-bc34-5422-8726-b9576e7a574b',
+    82,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '02b8dd1b-d0e5-5631-a51a-9e345e7fab24',
+    93,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'a17002a7-3692-5fb1-9006-b2eef7942720',
+    11,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '4d566dd7-6c5c-5e26-9ac8-65d25ad1c35c',
+    22,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '1853aa07-7ad7-575e-ad6e-d8e8b9357db0',
+    33,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'd91470f1-9d4a-5e21-90f0-1ffae984afde',
+    44,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'cc1417b7-6fc8-56c3-900c-eb90114da47b',
+    55,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '0bcfed55-3d58-5d74-8614-1e3269c7594a',
+    66,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'c3d5e708-bc12-5afe-8b98-4f43d490d7ba',
+    77,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'c02de598-d6bd-5a8d-8dec-b99d4ec7e0ab',
+    88,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '7bd317a0-22e0-5bf7-abd2-e83bb617ef3c',
+    99,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '31af8f19-88d6-5963-bca5-906678529c27',
+    17,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '683e8660-897c-5e49-91bd-e296e6c972c3',
+    28,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'a7a67ac9-e2d1-5e7d-9c58-204687ea3324',
+    39,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '3aea3aa4-c9f0-5d4b-964e-0a3828bde276',
+    50,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '5f3841fd-1a5d-5c54-bce4-b067f08c659a',
+    61,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '1284728c-7b70-5f7a-8f2f-938346ad8a83',
+    72,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '7d5d3835-9e00-54b2-b4c9-5ff8e0d53f21',
+    83,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '4680948e-f36c-53d8-98e4-de6357834399',
+    94,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '11fab4cb-2242-58b3-9829-04a7db6aee26',
+    12,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '5172ba74-65f8-553c-bb77-2364aaacfb5c',
+    23,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '925dcc7e-6a2b-5a4c-bb48-bcc119aef17b',
+    34,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'd130b028-45f2-5e6b-b8b2-90a410ec95d7',
+    45,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '35d714f0-d43b-5721-a532-981ae82f4eef',
+    56,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '962cf59e-f430-53b6-acf5-b50927970840',
+    67,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '9cc3aa79-b548-59e3-aa83-8f440af2121a',
+    78,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '9f342c93-7bd1-5255-b93d-3d92d3d36af2',
+    89,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'f573db8b-4874-571f-af5c-8fd42ebec559',
+    100,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '1f75699c-a3ff-5a4f-80c7-d6f6babff328',
+    18,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '7182d424-5e14-54fa-9164-9325ac7b1156',
+    29,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'cd2ffb7e-86f6-5053-8e0b-3373f14f9109',
+    40,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '23707d57-46c0-5d22-9754-c8cefcf4a150',
+    51,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'add5f2ab-32bb-5158-a503-949915db26ab',
+    62,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '9586fcfb-c511-514f-8c0d-9cb56467b8d2',
+    73,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'd0ee6aee-30d9-5f72-82d3-42d6377f9720',
+    84,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'ab67dc7e-4da1-53d7-854e-aebda1956da9',
+    95,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '313110e3-ae47-5a6a-8813-db042f10a576',
+    13,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '21dee6f9-465b-5111-8bf5-0df86d655e2f',
+    24,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'c1d0add1-847f-58f3-b906-152bf7bfa250',
+    35,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '130ac5c5-35d0-565a-92be-0979f838b1d5',
+    46,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'e25131da-86ff-5f30-8417-7d951aee92ab',
+    57,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '91639dd6-9cef-5373-aa66-19af5ef46777',
+    68,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '474def10-6afd-5101-b0b6-106fcc0891a8',
+    79,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '02684a9f-be96-546c-a85a-ffb920c6414c',
+    90,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '73973fe8-d3f9-532c-a7e5-27920d314267',
+    8,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '6d03bb80-6d62-546b-95fd-8b28d99ffb98',
+    19,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'f81dea22-fb47-5313-8545-f968d989449a',
+    30,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '0cee5903-e096-541e-8dde-001a4acd76be',
+    41,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '40830eae-a198-5091-a909-1cd2be14b169',
+    52,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'cdf7a3d4-635f-5bf4-be57-487dc9a79482',
+    63,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'f429da98-c3ce-5978-8722-59547440c2b4',
+    74,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '2a9f8741-bc05-5c90-967f-2c08a92deb2f',
+    85,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'c9fa29af-37d7-50ba-8a3e-844bcc0ca260',
+    96,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '823e9e03-8a31-585f-9e41-fed814acb690',
+    14,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '8e500075-3b7e-5578-9aa5-cc02e7292e0d',
+    25,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '02320584-8ab5-57fa-8531-ad456fe4c4c9',
+    36,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '216e2568-bdf0-5529-abf9-91e1f1936873',
+    47,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'e63ee302-cf05-5bdc-aa8e-086e54febab0',
+    58,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'e3d651ab-9fe3-54f3-96c3-163430edcd9a',
+    69,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '80d46cad-15a6-5308-bca4-74dc3362dd93',
+    80,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '99295955-fa61-5be7-a26a-8ecb7a7f771a',
+    91,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '30255ca1-374d-587c-bb74-0ba6046990b2',
+    9,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '2a4e9c15-1928-5814-88ec-02cf2e35969b',
+    20,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'c96d24db-8aa6-50d2-8689-fdc1700a2ba2',
+    31,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '9336a1cb-08a1-5f71-af33-025a8fdeb42b',
+    42,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '4b055fee-3407-5cd0-b207-ac2595dacf37',
+    53,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '1fa12880-d232-58a4-883b-e4918444127c',
+    64,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '5ff283f9-db1b-59c6-bc47-bd6edb9c2ce7',
+    75,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '74ddd8f4-e2f9-5a2e-8b6c-e928d8b3cd51',
+    86,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'b4800d37-398d-5770-bd9c-7c73302bb0e8',
+    97,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '6d57645c-46cf-58e7-a751-84fefaf095d8',
+    15,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '54fad04e-59ab-59b0-9208-5bc90da5ae04',
+    26,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '74bcbe6d-4f36-5b22-9aa0-87791ca0ebf5',
+    37,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '215eb8df-06f5-515d-8a07-d0e65a99688e',
+    48,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '10378e15-6474-55c2-bfc1-da1f57b3d61e',
+    59,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '797ac6b6-eb38-5a4c-9aef-6d318e74fbf8',
+    70,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '837f2e63-af61-5b8f-ba0d-4b1400bd4175',
+    81,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'd5f51e6d-e2c8-562e-8c0d-e08007ae40eb',
+    92,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'd6ae17fe-dcda-54f6-a5c9-de14eadcc62f',
+    10,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '8c2793ab-f865-514d-a899-08c961246829',
+    21,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '5d13bc20-2130-5d31-8aae-0ec1d034809b',
+    32,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '1b280887-70d5-5d01-aac5-83f367836f2e',
+    43,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '38cf96fa-5b09-5928-94b2-ee8c635bb520',
+    54,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'ccf7161e-7105-57cf-8b20-96679f936039',
+    65,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'fee30039-9d36-515e-8036-268816ab276b',
+    76,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'b5ba8efa-cf77-5b01-a4ff-f52cd229f980',
+    87,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'e7999670-1f85-56c5-8130-35fd6a0e119b',
+    98,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '404b9a3d-9dcb-513b-8ba0-b1edf5267523',
+    16,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'd5d5604c-db43-562a-b4d5-f2f7a276dd3b',
+    27,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '5e312146-ecdb-53c8-917c-d485e6d94270',
+    38,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'f984f477-5c8b-579c-97dc-d6e6bfb105b0',
+    49,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '2c133f80-5ae9-5c78-b86a-6f68e514279e',
+    60,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '87c39077-0af5-58b7-b672-42fb0a90787b',
+    71,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '80dd3d80-5f1a-5573-9744-8c4169c088bb',
+    82,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '6c77a0db-db8d-5e16-a460-1d7357a3c33e',
+    93,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'e58f3fe5-45fb-5f08-aeb1-59d08cbd6d87',
+    11,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '3438f98a-0f42-5c3f-9d4c-c1507b162834',
+    22,
+    2,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'f0108a3d-f91d-576a-ac83-2e4983d00031',
+    33,
+    3,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    'd3437fb4-35d2-5448-8804-acac93da3f3c',
+    44,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+),
+(
+    '926967f9-64ce-5b30-a0b5-7e8012d61ae6',
+    55,
+    1,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+)
+ON CONFLICT (product_id) DO NOTHING;

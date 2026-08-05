@@ -6,9 +6,9 @@ spring:
     time-zone: UTC
 
   datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/inventory_db}
+    username: ${DB_USERNAME:boutique_admin}
+    password: ${DB_PASSWORD:boutique_local_password}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -26,7 +26,7 @@ server:
 
 clients:
   product-service:
-    base-url: ${PRODUCT_SERVICE_URL}
+    base-url: ${PRODUCT_SERVICE_URL:http://localhost:8080}
 
 management:
   endpoints:
