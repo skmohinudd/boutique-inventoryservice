@@ -1,0 +1,434 @@
+# Inventory Service CI/CD
+# Flow: Test -> SonarQube -> Nexus -> Docker -> ECR -> Helm -> EKS
+#
+# Trivy is intentionally disabled for now. It will be added after the
+# Trivy cache/performance and S3-report design is finalized.
+
+name: Inventory Service CI/CD
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Prevent two deployments of the same Inventory branch from overlapping.
+concurrency:
+  group: inventoryservice-${{ github.ref }}
+  cancel-in-progress: false
+
+# contents:read is required for checkout.
+# id-token:write is required for GitHub OIDC -> AWS STS.
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  SERVICE_NAME: inventoryservice
+  AWS_REGION: us-east-1
+  AWS_ACCOUNT_ID: '663130434910'
+
+  # Confirmed ECR repository from the current AWS account.
+  ECR_REPOSITORY: boutique-inventoryservice
+
+  EKS_CLUSTER_NAME: boutique-dev-eks
+  K8S_NAMESPACE: boutique
+
+  # Confirmed from the current Helm/runtime consolidation source of truth.
+  HELM_RELEASE: inventoryservice
+  K8S_DEPLOYMENT: inventoryservice
+  PLATFORM_REPOSITORY: skmohinudd/boutique-platform-infra
+  HELM_CHART_PATH: boutique-platform-infra/helm/inventoryservice
+
+  # SonarQube project created for this service.
+  SONAR_PROJECT_KEY: boutique-inventoryservice
+  SONAR_PROJECT_NAME: Boutique Inventory Service
+
+jobs:
+  build-test-deploy:
+    name: Build, Analyze, Publish and Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      # Full history improves SonarQube SCM/blame analysis.
+      - name: Checkout Inventory source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # InventoryService is Java 21. Maven dependencies are also cached by
+      # setup-java, while the actual remote dependency source is Nexus.
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Make Maven wrapper executable
+        run: chmod +x mvnw
+
+      # One immutable version is used for the JAR, Nexus artifact, ECR image,
+      # Helm image tag, Sonar analysis version and final EKS deployment.
+      - name: Generate application version
+        run: |
+          APP_VERSION="1.0.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "Application version: $APP_VERSION"
+
+      # This changes pom.xml only inside the ephemeral GitHub runner.
+      - name: Set Maven artifact version
+        run: |
+          ./mvnw --batch-mode --no-transfer-progress \
+            versions:set \
+            -DnewVersion="${APP_VERSION}" \
+            -DgenerateBackupPoms=false
+
+      # PRs validate code but do not publish/deploy.
+      # No repository secrets are required here.
+      - name: Run Maven tests for pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          ./mvnw --batch-mode --no-transfer-progress clean test
+
+      # main/workflow_dispatch resolves Maven dependencies through Nexus.
+      - name: Run Maven tests through Nexus
+        if: github.event_name != 'pull_request'
+        env:
+          NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+        run: |
+          ./mvnw --batch-mode --no-transfer-progress \
+            -s .mvn/nexus-settings.xml \
+            clean test
+
+      # Build the same immutable application artifact that will later be
+      # published to Nexus and copied into the Docker image.
+      - name: Build application JAR
+        run: |
+          ./mvnw --batch-mode --no-transfer-progress package -DskipTests
+
+      - name: Verify application JAR
+        run: |
+          JAR_NAME="${SERVICE_NAME}-${APP_VERSION}.jar"
+          test -f "target/${JAR_NAME}"
+          echo "JAR_NAME=$JAR_NAME" >> "$GITHUB_ENV"
+          echo "JAR verified: $JAR_NAME"
+
+      # Project-specific SONAR_TOKEN is stored in this repository.
+      # Analysis currently reports the Quality Gate but does not block on it.
+      - name: Run SonarQube analysis
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+        run: |
+          ./mvnw --batch-mode --no-transfer-progress \
+            -s .mvn/nexus-settings.xml \
+            org.sonarsource.scanner.maven:sonar-maven-plugin:5.7.0.6970:sonar \
+            -Dsonar.projectKey="${SONAR_PROJECT_KEY}" \
+            -Dsonar.projectName="${SONAR_PROJECT_NAME}" \
+            -Dsonar.projectVersion="${APP_VERSION}" \
+            -Dsonar.host.url="${SONAR_HOST_URL}" \
+            -Dsonar.token="${SONAR_TOKEN}"
+
+      # APP_VERSION is a release version (not *-SNAPSHOT), therefore Maven
+      # distributionManagement sends it to nexus-releases.
+      - name: Publish artifact to Nexus
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+        run: |
+          ./mvnw --batch-mode --no-transfer-progress \
+            -s .mvn/nexus-settings.xml \
+            deploy \
+            -DskipTests
+
+      # GitHub OIDC obtains short-lived AWS credentials by assuming the shared
+      # backend CI role. No AWS access keys are stored in GitHub.
+      - name: Configure AWS credentials with OIDC
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@v6.2.3
+        with:
+          role-to-assume: ${{ secrets.AWS_GITHUB_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: inventoryservice-${{ github.run_id }}
+          allowed-account-ids: '663130434910'
+
+      - name: Verify AWS identity
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          aws sts get-caller-identity \
+            --query '{Account:Account,Arn:Arn}' \
+            --output table
+
+      # Fail early if the exact ECR repository does not exist.
+      - name: Verify Inventory ECR repository
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          aws ecr describe-repositories \
+            --repository-names "$ECR_REPOSITORY" \
+            --region "$AWS_REGION" \
+            --query 'repositories[0].{Name:repositoryName,URI:repositoryUri,Mutability:imageTagMutability}' \
+            --output table
+
+      - name: Login to Amazon ECR
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build Docker image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          IMAGE_REPOSITORY="${ECR_REGISTRY}/${ECR_REPOSITORY}"
+          IMAGE_URI="${IMAGE_REPOSITORY}:${APP_VERSION}"
+
+          echo "IMAGE_REPOSITORY=$IMAGE_REPOSITORY" >> "$GITHUB_ENV"
+          echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
+
+          docker build \
+            --label "org.opencontainers.image.version=${APP_VERSION}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            -t "$IMAGE_URI" \
+            .
+
+      # TRIVY INTENTIONALLY DISABLED.
+      # It will be inserted here later:
+      # Docker build -> Trivy scan -> S3 reports -> security gate -> ECR push.
+
+      - name: Push Docker image to ECR
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: docker push --quiet "$IMAGE_URI"
+
+      - name: Verify ECR image and capture digest
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          IMAGE_DIGEST="$(aws ecr describe-images \
+            --repository-name "$ECR_REPOSITORY" \
+            --image-ids imageTag="$APP_VERSION" \
+            --region "$AWS_REGION" \
+            --query 'imageDetails[0].imageDigest' \
+            --output text)"
+
+          test -n "$IMAGE_DIGEST"
+          test "$IMAGE_DIGEST" != "None"
+
+          echo "IMAGE_DIGEST=$IMAGE_DIGEST" >> "$GITHUB_ENV"
+
+          aws ecr describe-images \
+            --repository-name "$ECR_REPOSITORY" \
+            --image-ids imageTag="$APP_VERSION" \
+            --region "$AWS_REGION" \
+            --query 'imageDetails[0].{Tags:imageTags,Digest:imageDigest,PushedAt:imagePushedAt}' \
+            --output table
+
+      - name: Setup kubectl
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: azure/setup-kubectl@v5.1.0
+
+      - name: Setup Helm
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: azure/setup-helm@v5.0.0
+
+      # Central platform repo owns the Kubernetes/Helm desired state.
+      - name: Checkout platform repository
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PLATFORM_REPOSITORY }}
+          path: boutique-platform-infra
+          persist-credentials: false
+
+      - name: Validate Inventory Helm chart
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          test -f "${HELM_CHART_PATH}/Chart.yaml"
+          test -f "${HELM_CHART_PATH}/values.yaml"
+
+          helm lint "$HELM_CHART_PATH"
+
+          helm template "$HELM_RELEASE" "$HELM_CHART_PATH" \
+            --namespace "$K8S_NAMESPACE" \
+            --set image.repository="$IMAGE_REPOSITORY" \
+            --set image.tag="$APP_VERSION" \
+            > "/tmp/${SERVICE_NAME}-rendered.yaml"
+
+          test -s "/tmp/${SERVICE_NAME}-rendered.yaml"
+          echo "Inventory Helm chart validation passed"
+
+      - name: Configure Amazon EKS
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          aws eks update-kubeconfig \
+            --region "$AWS_REGION" \
+            --name "$EKS_CLUSTER_NAME"
+
+      - name: Verify EKS access
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          kubectl get namespace "$K8S_NAMESPACE" -o name
+          test "$(kubectl auth can-i get deployments -n "$K8S_NAMESPACE")" = "yes"
+          test "$(kubectl auth can-i patch deployments -n "$K8S_NAMESPACE")" = "yes"
+          echo "EKS authorization verified"
+
+      # IMPORTANT:
+      # Only Inventory-owned resources are checked here.
+      # boutique-rds-credentials and boutique-rds-secrets are SHARED runtime
+      # resources and must NOT be claimed as inventoryservice Helm ownership.
+      - name: Verify Inventory Helm resource ownership
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          RESOURCES=(
+            "configmap/inventory-config"
+            "deployment/inventoryservice"
+            "service/inventoryservice"
+            "hpa/inventoryservice-hpa"
+            "pdb/inventoryservice-pdb"
+            "networkpolicy/inventoryservice-network-policy"
+            "serviceaccount/inventoryservice-sa"
+          )
+
+          for resource in "${RESOURCES[@]}"; do
+            if ! kubectl get "$resource" -n "$K8S_NAMESPACE" >/dev/null 2>&1; then
+              echo "NEW: $resource will be created by Helm"
+              continue
+            fi
+
+            MANAGED_BY="$(kubectl get "$resource" -n "$K8S_NAMESPACE" \
+              -o jsonpath='{.metadata.labels.app\.kubernetes\.io/managed-by}')"
+
+            RELEASE_NAME="$(kubectl get "$resource" -n "$K8S_NAMESPACE" \
+              -o jsonpath='{.metadata.annotations.meta\.helm\.sh/release-name}')"
+
+            RELEASE_NAMESPACE="$(kubectl get "$resource" -n "$K8S_NAMESPACE" \
+              -o jsonpath='{.metadata.annotations.meta\.helm\.sh/release-namespace}')"
+
+            if [[ "$MANAGED_BY" != "Helm" ||
+                  "$RELEASE_NAME" != "$HELM_RELEASE" ||
+                  "$RELEASE_NAMESPACE" != "$K8S_NAMESPACE" ]]; then
+              echo "ERROR: $resource has incorrect Helm ownership"
+              echo "Expected release  : $HELM_RELEASE"
+              echo "Current release   : $RELEASE_NAME"
+              echo "Managed by        : $MANAGED_BY"
+              echo "Release namespace : $RELEASE_NAMESPACE"
+              exit 1
+            fi
+
+            echo "OK: $resource -> $HELM_RELEASE"
+          done
+
+      # Verify the shared DB runtime prerequisites without asserting Helm ownership.
+      - name: Verify shared Inventory database prerequisites
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          kubectl get secret boutique-rds-credentials \
+            -n "$K8S_NAMESPACE" \
+            -o name
+
+          kubectl get secretproviderclass boutique-rds-secrets \
+            -n "$K8S_NAMESPACE" \
+            -o name
+
+          echo "Shared DB Secret and SecretProviderClass are available"
+
+      - name: Show current deployed image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          CURRENT_IMAGE="$(kubectl get deployment "$K8S_DEPLOYMENT" \
+            -n "$K8S_NAMESPACE" \
+            -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
+
+          echo "Current image: ${CURRENT_IMAGE:-not deployed}"
+
+      # Upgrade the existing inventoryservice release or install it if absent.
+      - name: Deploy Inventory Service with Helm
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          helm upgrade --install "$HELM_RELEASE" "$HELM_CHART_PATH" \
+            --namespace "$K8S_NAMESPACE" \
+            --set image.repository="$IMAGE_REPOSITORY" \
+            --set image.tag="$APP_VERSION" \
+            --server-side=true \
+            --force-conflicts \
+            --wait \
+            --timeout 4m
+
+      - name: Verify deployment rollout
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          kubectl rollout status \
+            deployment/"$K8S_DEPLOYMENT" \
+            -n "$K8S_NAMESPACE" \
+            --timeout=180s
+
+      - name: Verify deployed image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          DEPLOYED_IMAGE="$(kubectl get deployment "$K8S_DEPLOYMENT" \
+            -n "$K8S_NAMESPACE" \
+            -o jsonpath='{.spec.template.spec.containers[0].image}')"
+
+          echo "Expected: $IMAGE_URI"
+          echo "Running : $DEPLOYED_IMAGE"
+
+          test "$DEPLOYED_IMAGE" = "$IMAGE_URI"
+
+      # Internal cluster health test proves:
+      # DNS -> ClusterIP Service -> Inventory Pod -> Spring Boot actuator.
+      - name: Verify Inventory application health
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          TEST_POD="inventory-health-${GITHUB_RUN_ID}"
+
+          kubectl run "$TEST_POD" \
+            --restart=Never \
+            --image=curlimages/curl \
+            -n "$K8S_NAMESPACE" \
+            --command -- \
+            curl --fail --silent --show-error \
+            --retry 5 \
+            --retry-delay 3 \
+            "http://inventoryservice:8081/actuator/health"
+
+          kubectl wait \
+            --for=jsonpath='{.status.phase}'=Succeeded \
+            "pod/${TEST_POD}" \
+            -n "$K8S_NAMESPACE" \
+            --timeout=90s
+
+          kubectl logs "$TEST_POD" -n "$K8S_NAMESPACE"
+          kubectl delete pod "$TEST_POD" -n "$K8S_NAMESPACE" --ignore-not-found
+
+      - name: Display deployment information
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          echo "----- Kubernetes -----"
+          kubectl get deployment "$K8S_DEPLOYMENT" \
+            -n "$K8S_NAMESPACE" \
+            -o wide
+
+          kubectl get pods \
+            -n "$K8S_NAMESPACE" \
+            -l app="$SERVICE_NAME" \
+            -o wide
+
+          echo "----- Release -----"
+          echo "Service        : ${SERVICE_NAME}"
+          echo "Version        : ${APP_VERSION}"
+          echo "Git Commit     : ${GITHUB_SHA}"
+          echo "Nexus Artifact : ${JAR_NAME}"
+          echo "ECR Image      : ${IMAGE_URI}"
+          echo "ECR Digest     : ${IMAGE_DIGEST}"
+          echo "Helm Release   : ${HELM_RELEASE}"
+          echo "Helm Image Tag : ${APP_VERSION}"
+          echo "EKS Image      : ${IMAGE_URI}"
