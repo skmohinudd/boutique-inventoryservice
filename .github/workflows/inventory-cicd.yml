@@ -1,216 +1,487 @@
-# Inventory Service CI/CD
-# Flow: Test -> SonarQube -> Nexus -> Docker -> ECR -> Helm -> EKS
-#
-# Trivy is intentionally disabled for now. It will be added after the
-# Trivy cache/performance and S3-report design is finalized.
-
 name: Inventory Service CI/CD
 
 on:
   push:
     branches:
       - main
+
   pull_request:
     branches:
       - main
+
   workflow_dispatch:
 
-# Prevent two deployments of the same Inventory branch from overlapping.
+# Prevent two Inventory deployments from running at the same time.
 concurrency:
   group: inventoryservice-${{ github.ref }}
   cancel-in-progress: false
 
-# contents:read is required for checkout.
-# id-token:write is required for GitHub OIDC -> AWS STS.
+# id-token: write is required for GitHub OIDC -> AWS.
 permissions:
   contents: read
   id-token: write
 
 env:
   SERVICE_NAME: inventoryservice
-  AWS_REGION: us-east-1
-  AWS_ACCOUNT_ID: '663130434910'
 
-  # Confirmed ECR repository from the current AWS account.
+  AWS_REGION: us-east-1
+  AWS_ACCOUNT_ID: "663130434910"
+
   ECR_REPOSITORY: boutique-inventoryservice
 
   EKS_CLUSTER_NAME: boutique-dev-eks
   K8S_NAMESPACE: boutique
 
-  # Confirmed from the current Helm/runtime consolidation source of truth.
   HELM_RELEASE: inventoryservice
   K8S_DEPLOYMENT: inventoryservice
+
   PLATFORM_REPOSITORY: skmohinudd/boutique-platform-infra
   HELM_CHART_PATH: boutique-platform-infra/helm/inventoryservice
 
-  # SonarQube project created for this service.
   SONAR_PROJECT_KEY: boutique-inventoryservice
   SONAR_PROJECT_NAME: Boutique Inventory Service
 
+
 jobs:
-  build-test-deploy:
-    name: Build, Analyze, Publish and Deploy
+
+  # ============================================================
+  # PULL REQUEST
+  # Only validates code.
+  # It NEVER publishes artifacts or deploys to EKS.
+  # ============================================================
+
+  pr-validation:
+    name: PR Validation - No Deployment
+
+    if: github.event_name == 'pull_request'
+
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+
+    timeout-minutes: 15
 
     steps:
-      # Full history improves SonarQube SCM/blame analysis.
+
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+
+      - name: Run tests
+        run: |
+          chmod +x mvnw
+
+          if ./mvnw \
+            -q \
+            --batch-mode \
+            --no-transfer-progress \
+            clean test \
+            > /tmp/tests.log 2>&1
+          then
+            echo "✅ Maven tests passed"
+          else
+            echo "❌ Maven tests failed"
+            tail -n 100 /tmp/tests.log
+            exit 1
+          fi
+
+
+  # ============================================================
+  # MAIN BRANCH
+  #
+  # push main
+  #      ↓
+  # Maven
+  #      ↓
+  # SonarQube
+  #      ↓
+  # Nexus
+  #      ↓
+  # Docker
+  #      ↓
+  # ECR
+  #      ↓
+  # Helm
+  #      ↓
+  # EKS Rolling Deployment
+  # ============================================================
+
+  deploy-main:
+    name: Build and Deploy Inventory to EKS
+
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' ||
+       github.event_name == 'workflow_dispatch')
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    steps:
+
+      # ----------------------------------------------------------
+      # SOURCE
+      # ----------------------------------------------------------
+
       - name: Checkout Inventory source
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # InventoryService is Java 21. Maven dependencies are also cached by
-      # setup-java, while the actual remote dependency source is Nexus.
+
+      # ----------------------------------------------------------
+      # JAVA
+      # ----------------------------------------------------------
+
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
           cache: maven
 
-      - name: Make Maven wrapper executable
-        run: chmod +x mvnw
 
-      # One immutable version is used for the JAR, Nexus artifact, ECR image,
-      # Helm image tag, Sonar analysis version and final EKS deployment.
+      # ----------------------------------------------------------
+      # VERSION
+      #
+      # Same version will be used for:
+      #
+      # Maven JAR
+      # Nexus
+      # SonarQube
+      # Docker
+      # ECR
+      # Helm
+      # EKS
+      # ----------------------------------------------------------
+
       - name: Generate application version
         run: |
+          chmod +x mvnw
+
           APP_VERSION="1.0.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+
           echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
-          echo "Application version: $APP_VERSION"
 
-      # This changes pom.xml only inside the ephemeral GitHub runner.
-      - name: Set Maven artifact version
+          echo "🚀 Version: $APP_VERSION"
+
+
+      - name: Set Maven version
         run: |
-          ./mvnw --batch-mode --no-transfer-progress \
+          if ./mvnw \
+            -q \
+            --batch-mode \
+            --no-transfer-progress \
             versions:set \
-            -DnewVersion="${APP_VERSION}" \
-            -DgenerateBackupPoms=false
+            -DnewVersion="$APP_VERSION" \
+            -DgenerateBackupPoms=false \
+            > /tmp/version.log 2>&1
+          then
+            echo "✅ Maven version configured"
+          else
+            echo "❌ Maven version configuration failed"
+            tail -n 80 /tmp/version.log
+            exit 1
+          fi
 
-      # PRs validate code but do not publish/deploy.
-      # No repository secrets are required here.
-      - name: Run Maven tests for pull request
-        if: github.event_name == 'pull_request'
-        run: |
-          ./mvnw --batch-mode --no-transfer-progress clean test
 
-      # main/workflow_dispatch resolves Maven dependencies through Nexus.
+      # ----------------------------------------------------------
+      # TEST THROUGH NEXUS
+      # ----------------------------------------------------------
+
       - name: Run Maven tests through Nexus
-        if: github.event_name != 'pull_request'
         env:
           NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
-        run: |
-          ./mvnw --batch-mode --no-transfer-progress \
-            -s .mvn/nexus-settings.xml \
-            clean test
 
-      # Build the same immutable application artifact that will later be
-      # published to Nexus and copied into the Docker image.
+        run: |
+          if ./mvnw \
+            -q \
+            --batch-mode \
+            --no-transfer-progress \
+            -s .mvn/nexus-settings.xml \
+            clean test \
+            > /tmp/tests.log 2>&1
+          then
+            echo "✅ Tests passed"
+          else
+            echo "❌ Tests failed"
+            tail -n 100 /tmp/tests.log
+            exit 1
+          fi
+
+
+      # ----------------------------------------------------------
+      # BUILD JAR
+      # ----------------------------------------------------------
+
       - name: Build application JAR
         run: |
-          ./mvnw --batch-mode --no-transfer-progress package -DskipTests
+          if ./mvnw \
+            -q \
+            --batch-mode \
+            --no-transfer-progress \
+            package \
+            -DskipTests \
+            > /tmp/package.log 2>&1
+          then
 
-      - name: Verify application JAR
-        run: |
-          JAR_NAME="${SERVICE_NAME}-${APP_VERSION}.jar"
-          test -f "target/${JAR_NAME}"
-          echo "JAR_NAME=$JAR_NAME" >> "$GITHUB_ENV"
-          echo "JAR verified: $JAR_NAME"
+            JAR_NAME="${SERVICE_NAME}-${APP_VERSION}.jar"
 
-      # Project-specific SONAR_TOKEN is stored in this repository.
-      # Analysis currently reports the Quality Gate but does not block on it.
-      - name: Run SonarQube analysis
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+            test -f "target/${JAR_NAME}"
+
+            echo "JAR_NAME=$JAR_NAME" >> "$GITHUB_ENV"
+
+            echo "✅ JAR: $JAR_NAME"
+
+          else
+
+            echo "❌ JAR build failed"
+
+            tail -n 100 /tmp/package.log
+
+            exit 1
+
+          fi
+
+
+      # ----------------------------------------------------------
+      # SONARQUBE
+      # ----------------------------------------------------------
+
+      - name: SonarQube analysis
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
           NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+
         run: |
-          ./mvnw --batch-mode --no-transfer-progress \
+          if ./mvnw \
+            -q \
+            --batch-mode \
+            --no-transfer-progress \
             -s .mvn/nexus-settings.xml \
             org.sonarsource.scanner.maven:sonar-maven-plugin:5.7.0.6970:sonar \
-            -Dsonar.projectKey="${SONAR_PROJECT_KEY}" \
-            -Dsonar.projectName="${SONAR_PROJECT_NAME}" \
-            -Dsonar.projectVersion="${APP_VERSION}" \
-            -Dsonar.host.url="${SONAR_HOST_URL}" \
-            -Dsonar.token="${SONAR_TOKEN}"
+            -Dsonar.projectKey="$SONAR_PROJECT_KEY" \
+            -Dsonar.projectName="$SONAR_PROJECT_NAME" \
+            -Dsonar.projectVersion="$APP_VERSION" \
+            -Dsonar.host.url="$SONAR_HOST_URL" \
+            -Dsonar.token="$SONAR_TOKEN" \
+            > /tmp/sonar.log 2>&1
+          then
 
-      # APP_VERSION is a release version (not *-SNAPSHOT), therefore Maven
-      # distributionManagement sends it to nexus-releases.
-      - name: Publish artifact to Nexus
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+            echo "✅ SonarQube analysis completed"
+
+          else
+
+            echo "❌ SonarQube analysis failed"
+
+            tail -n 100 /tmp/sonar.log
+
+            exit 1
+
+          fi
+
+
+      # ----------------------------------------------------------
+      # NEXUS ARTIFACT
+      # ----------------------------------------------------------
+
+      - name: Publish JAR to Nexus
         env:
           NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+
         run: |
-          ./mvnw --batch-mode --no-transfer-progress \
+          if ./mvnw \
+            -q \
+            --batch-mode \
+            --no-transfer-progress \
             -s .mvn/nexus-settings.xml \
             deploy \
-            -DskipTests
+            -DskipTests \
+            > /tmp/nexus.log 2>&1
+          then
 
-      # GitHub OIDC obtains short-lived AWS credentials by assuming the shared
-      # backend CI role. No AWS access keys are stored in GitHub.
-      - name: Configure AWS credentials with OIDC
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+            echo "✅ Nexus artifact published"
+            echo "   ${SERVICE_NAME}:${APP_VERSION}"
+
+          else
+
+            echo "❌ Nexus publish failed"
+
+            tail -n 100 /tmp/nexus.log
+
+            exit 1
+
+          fi
+
+
+      # ----------------------------------------------------------
+      # AWS OIDC
+      #
+      # GitHub
+      #    ↓
+      # OIDC Token
+      #    ↓
+      # AWS STS
+      #    ↓
+      # boutique-github-actions-backend IAM Role
+      # ----------------------------------------------------------
+
+      - name: Authenticate to AWS using OIDC
         uses: aws-actions/configure-aws-credentials@v6.2.3
+
         with:
           role-to-assume: ${{ secrets.AWS_GITHUB_ROLE_ARN }}
+
           aws-region: ${{ env.AWS_REGION }}
-          role-session-name: inventoryservice-${{ github.run_id }}
-          allowed-account-ids: '663130434910'
 
-      - name: Verify AWS identity
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: |
-          aws sts get-caller-identity \
-            --query '{Account:Account,Arn:Arn}' \
-            --output table
+          role-session-name: inventory-${{ github.run_id }}
 
-      # Fail early if the exact ECR repository does not exist.
-      - name: Verify Inventory ECR repository
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+          allowed-account-ids: "663130434910"
+
+
+      - name: Verify AWS access
         run: |
-          aws ecr describe-repositories \
+          AWS_ARN="$(aws sts get-caller-identity \
+            --query Arn \
+            --output text)"
+
+          echo "✅ AWS authenticated"
+          echo "   $AWS_ARN"
+
+
+      # ----------------------------------------------------------
+      # VERIFY ECR
+      # ----------------------------------------------------------
+
+      - name: Verify ECR repository
+        run: |
+          ECR_URI="$(aws ecr describe-repositories \
             --repository-names "$ECR_REPOSITORY" \
             --region "$AWS_REGION" \
-            --query 'repositories[0].{Name:repositoryName,URI:repositoryUri,Mutability:imageTagMutability}' \
-            --output table
+            --query 'repositories[0].repositoryUri' \
+            --output text)"
+
+          echo "✅ ECR repository"
+          echo "   $ECR_URI"
+
+
+      # ----------------------------------------------------------
+      # ECR LOGIN
+      # ----------------------------------------------------------
 
       - name: Login to Amazon ECR
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        id: login-ecr
+        id: ecr
+
         uses: aws-actions/amazon-ecr-login@v2
 
+
+      # ----------------------------------------------------------
+      # DOCKER BUILD
+      # ----------------------------------------------------------
+
       - name: Build Docker image
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REGISTRY: ${{ steps.ecr.outputs.registry }}
+
         run: |
           IMAGE_REPOSITORY="${ECR_REGISTRY}/${ECR_REPOSITORY}"
+
           IMAGE_URI="${IMAGE_REPOSITORY}:${APP_VERSION}"
 
           echo "IMAGE_REPOSITORY=$IMAGE_REPOSITORY" >> "$GITHUB_ENV"
+
           echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
 
-          docker build \
+          if docker build \
+            -q \
             --label "org.opencontainers.image.version=${APP_VERSION}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             -t "$IMAGE_URI" \
-            .
+            . \
+            > /tmp/docker-image-id \
+            2> /tmp/docker.log
+          then
 
-      # TRIVY INTENTIONALLY DISABLED.
-      # It will be inserted here later:
-      # Docker build -> Trivy scan -> S3 reports -> security gate -> ECR push.
+            echo "✅ Docker image built"
+            echo "   $IMAGE_URI"
+
+          else
+
+            echo "❌ Docker build failed"
+
+            tail -n 100 /tmp/docker.log
+
+            exit 1
+
+          fi
+
+
+      # ==========================================================
+      # TRIVY
+      #
+      # DISABLED FOR NOW.
+      #
+      # Later:
+      #
+      # Docker
+      #   ↓
+      # Trivy
+      #   ↓
+      # JSON / HTML report
+      #   ↓
+      # S3
+      #   ↓
+      # security gate
+      #   ↓
+      # ECR
+      # ==========================================================
+
+
+      # ----------------------------------------------------------
+      # PUSH IMAGE
+      # ----------------------------------------------------------
 
       - name: Push Docker image to ECR
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: docker push --quiet "$IMAGE_URI"
+        run: |
+          if docker push \
+            --quiet \
+            "$IMAGE_URI" \
+            > /tmp/ecr-push.log 2>&1
+          then
 
-      - name: Verify ECR image and capture digest
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+            echo "✅ Image pushed to ECR"
+            echo "   $IMAGE_URI"
+
+          else
+
+            echo "❌ ECR push failed"
+
+            tail -n 100 /tmp/ecr-push.log
+
+            exit 1
+
+          fi
+
+
+      # ----------------------------------------------------------
+      # IMAGE DIGEST
+      # ----------------------------------------------------------
+
+      - name: Verify ECR image
         run: |
           IMAGE_DIGEST="$(aws ecr describe-images \
             --repository-name "$ECR_REPOSITORY" \
@@ -220,215 +491,394 @@ jobs:
             --output text)"
 
           test -n "$IMAGE_DIGEST"
+
           test "$IMAGE_DIGEST" != "None"
 
           echo "IMAGE_DIGEST=$IMAGE_DIGEST" >> "$GITHUB_ENV"
 
-          aws ecr describe-images \
-            --repository-name "$ECR_REPOSITORY" \
-            --image-ids imageTag="$APP_VERSION" \
-            --region "$AWS_REGION" \
-            --query 'imageDetails[0].{Tags:imageTags,Digest:imageDigest,PushedAt:imagePushedAt}' \
-            --output table
+          echo "✅ ECR image verified"
+          echo "   Digest: $IMAGE_DIGEST"
+
+
+      # ----------------------------------------------------------
+      # KUBECTL
+      # ----------------------------------------------------------
 
       - name: Setup kubectl
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: azure/setup-kubectl@v5.1.0
 
+
+      # ----------------------------------------------------------
+      # HELM
+      # ----------------------------------------------------------
+
       - name: Setup Helm
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: azure/setup-helm@v5.0.0
 
-      # Central platform repo owns the Kubernetes/Helm desired state.
+
+      # ----------------------------------------------------------
+      # CENTRAL PLATFORM REPOSITORY
+      # ----------------------------------------------------------
+
       - name: Checkout platform repository
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/checkout@v4
+
         with:
           repository: ${{ env.PLATFORM_REPOSITORY }}
+
           path: boutique-platform-infra
+
           persist-credentials: false
 
+
+      # ----------------------------------------------------------
+      # VALIDATE HELM
+      # ----------------------------------------------------------
+
       - name: Validate Inventory Helm chart
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
-          test -f "${HELM_CHART_PATH}/Chart.yaml"
-          test -f "${HELM_CHART_PATH}/values.yaml"
+          if helm lint \
+            "$HELM_CHART_PATH" \
+            > /tmp/helm-lint.log 2>&1
+          then
 
-          helm lint "$HELM_CHART_PATH"
+            echo "✅ Helm lint passed"
 
-          helm template "$HELM_RELEASE" "$HELM_CHART_PATH" \
-            --namespace "$K8S_NAMESPACE" \
-            --set image.repository="$IMAGE_REPOSITORY" \
-            --set image.tag="$APP_VERSION" \
-            > "/tmp/${SERVICE_NAME}-rendered.yaml"
+          else
 
-          test -s "/tmp/${SERVICE_NAME}-rendered.yaml"
-          echo "Inventory Helm chart validation passed"
+            echo "❌ Helm lint failed"
 
-      - name: Configure Amazon EKS
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+            tail -n 100 /tmp/helm-lint.log
+
+            exit 1
+
+          fi
+
+
+      # ----------------------------------------------------------
+      # CONNECT TO EKS
+      # ----------------------------------------------------------
+
+      - name: Connect to EKS
         run: |
           aws eks update-kubeconfig \
             --region "$AWS_REGION" \
-            --name "$EKS_CLUSTER_NAME"
+            --name "$EKS_CLUSTER_NAME" \
+            > /dev/null
 
-      - name: Verify EKS access
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+          kubectl get namespace \
+            "$K8S_NAMESPACE" \
+            > /dev/null
+
+          echo "✅ Connected to EKS"
+          echo "   $EKS_CLUSTER_NAME"
+
+
+      # ----------------------------------------------------------
+      # SHOW CURRENT VERSION BEFORE DEPLOYMENT
+      # ----------------------------------------------------------
+
+      - name: Show current deployment
         run: |
-          kubectl get namespace "$K8S_NAMESPACE" -o name
-          test "$(kubectl auth can-i get deployments -n "$K8S_NAMESPACE")" = "yes"
-          test "$(kubectl auth can-i patch deployments -n "$K8S_NAMESPACE")" = "yes"
-          echo "EKS authorization verified"
+          CURRENT_IMAGE="$(kubectl get deployment \
+            "$K8S_DEPLOYMENT" \
+            -n "$K8S_NAMESPACE" \
+            -o jsonpath='{.spec.template.spec.containers[0].image}' \
+            2>/dev/null || true)"
 
+          if [[ -z "$CURRENT_IMAGE" ]]
+          then
+            CURRENT_IMAGE="not-deployed"
+          fi
+
+          echo "Current : $CURRENT_IMAGE"
+          echo "New     : $IMAGE_URI"
+
+
+      # ==========================================================
+      # EKS DEPLOYMENT
+      #
       # IMPORTANT:
-      # Only Inventory-owned resources are checked here.
-      # boutique-rds-credentials and boutique-rds-secrets are SHARED runtime
-      # resources and must NOT be claimed as inventoryservice Helm ownership.
-      - name: Verify Inventory Helm resource ownership
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        shell: bash
+      #
+      # We DO NOT delete all old Pods first.
+      #
+      # Correct Kubernetes production behavior:
+      #
+      # Old ReplicaSet
+      #      ↓
+      # New ReplicaSet created
+      #      ↓
+      # New Pods start
+      #      ↓
+      # readinessProbe passes
+      #      ↓
+      # Old Pods terminate
+      #
+      #
+      # --atomic
+      #
+      # If new release fails:
+      #
+      # New version
+      #      ↓
+      # unhealthy
+      #      ↓
+      # Helm automatically rolls back
+      #      ↓
+      # previous working revision restored
+      #
+      #
+      # --cleanup-on-fail
+      #
+      # Removes resources created by failed upgrade.
+      #
+      #
+      # --history-max 5
+      #
+      # Keeps rollback history.
+      # ==========================================================
+
+      - name: Rolling deploy to EKS with automatic rollback
         run: |
-          RESOURCES=(
-            "configmap/inventory-config"
-            "deployment/inventoryservice"
-            "service/inventoryservice"
-            "hpa/inventoryservice-hpa"
-            "pdb/inventoryservice-pdb"
-            "networkpolicy/inventoryservice-network-policy"
-            "serviceaccount/inventoryservice-sa"
-          )
-
-          for resource in "${RESOURCES[@]}"; do
-            if ! kubectl get "$resource" -n "$K8S_NAMESPACE" >/dev/null 2>&1; then
-              echo "NEW: $resource will be created by Helm"
-              continue
-            fi
-
-            MANAGED_BY="$(kubectl get "$resource" -n "$K8S_NAMESPACE" \
-              -o jsonpath='{.metadata.labels.app\.kubernetes\.io/managed-by}')"
-
-            RELEASE_NAME="$(kubectl get "$resource" -n "$K8S_NAMESPACE" \
-              -o jsonpath='{.metadata.annotations.meta\.helm\.sh/release-name}')"
-
-            RELEASE_NAMESPACE="$(kubectl get "$resource" -n "$K8S_NAMESPACE" \
-              -o jsonpath='{.metadata.annotations.meta\.helm\.sh/release-namespace}')"
-
-            if [[ "$MANAGED_BY" != "Helm" ||
-                  "$RELEASE_NAME" != "$HELM_RELEASE" ||
-                  "$RELEASE_NAMESPACE" != "$K8S_NAMESPACE" ]]; then
-              echo "ERROR: $resource has incorrect Helm ownership"
-              echo "Expected release  : $HELM_RELEASE"
-              echo "Current release   : $RELEASE_NAME"
-              echo "Managed by        : $MANAGED_BY"
-              echo "Release namespace : $RELEASE_NAMESPACE"
-              exit 1
-            fi
-
-            echo "OK: $resource -> $HELM_RELEASE"
-          done
-
-      # Verify the shared DB runtime prerequisites without asserting Helm ownership.
-      - name: Verify shared Inventory database prerequisites
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: |
-          kubectl get secret boutique-rds-credentials \
+          PREVIOUS_REVISION="$(helm history \
+            "$HELM_RELEASE" \
             -n "$K8S_NAMESPACE" \
-            -o name
+            -o json \
+            2>/dev/null \
+            | jq -r '.[-1].revision // "none"' \
+            || echo "none")"
 
-          kubectl get secretproviderclass boutique-rds-secrets \
-            -n "$K8S_NAMESPACE" \
-            -o name
+          echo "Previous Helm revision: $PREVIOUS_REVISION"
 
-          echo "Shared DB Secret and SecretProviderClass are available"
-
-      - name: Show current deployed image
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: |
-          CURRENT_IMAGE="$(kubectl get deployment "$K8S_DEPLOYMENT" \
-            -n "$K8S_NAMESPACE" \
-            -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
-
-          echo "Current image: ${CURRENT_IMAGE:-not deployed}"
-
-      # Upgrade the existing inventoryservice release or install it if absent.
-      - name: Deploy Inventory Service with Helm
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: |
-          helm upgrade --install "$HELM_RELEASE" "$HELM_CHART_PATH" \
+          if helm upgrade \
+            --install \
+            "$HELM_RELEASE" \
+            "$HELM_CHART_PATH" \
             --namespace "$K8S_NAMESPACE" \
             --set image.repository="$IMAGE_REPOSITORY" \
             --set image.tag="$APP_VERSION" \
-            --server-side=true \
-            --force-conflicts \
+            --atomic \
+            --cleanup-on-fail \
+            --history-max 5 \
             --wait \
-            --timeout 4m
+            --timeout 5m \
+            > /tmp/helm-deploy.log 2>&1
+          then
 
-      - name: Verify deployment rollout
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+            echo "✅ Helm deployment completed"
+
+          else
+
+            echo "❌ EKS deployment failed"
+            echo "↩️ Helm atomic rollback triggered"
+
+            tail -n 120 /tmp/helm-deploy.log
+
+            echo ""
+            echo "Current Inventory Pods:"
+
+            kubectl get pods \
+              -n "$K8S_NAMESPACE" \
+              -l app="$SERVICE_NAME" \
+              -o wide \
+              || true
+
+            exit 1
+
+          fi
+
+
+      # ----------------------------------------------------------
+      # VERIFY ROLLOUT
+      # ----------------------------------------------------------
+
+      - name: Verify new Inventory Pods
         run: |
-          kubectl rollout status \
+          if kubectl rollout status \
             deployment/"$K8S_DEPLOYMENT" \
             -n "$K8S_NAMESPACE" \
-            --timeout=180s
+            --timeout=180s \
+            > /tmp/rollout.log 2>&1
+          then
+
+            echo "✅ Kubernetes rollout completed"
+
+          else
+
+            echo "❌ Kubernetes rollout failed"
+
+            tail -n 100 /tmp/rollout.log
+
+            exit 1
+
+          fi
+
+
+      # ----------------------------------------------------------
+      # VERIFY EXACT IMAGE
+      # ----------------------------------------------------------
 
       - name: Verify deployed image
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
-          DEPLOYED_IMAGE="$(kubectl get deployment "$K8S_DEPLOYMENT" \
+          DEPLOYED_IMAGE="$(kubectl get deployment \
+            "$K8S_DEPLOYMENT" \
             -n "$K8S_NAMESPACE" \
             -o jsonpath='{.spec.template.spec.containers[0].image}')"
 
-          echo "Expected: $IMAGE_URI"
-          echo "Running : $DEPLOYED_IMAGE"
+          if [[ "$DEPLOYED_IMAGE" != "$IMAGE_URI" ]]
+          then
 
-          test "$DEPLOYED_IMAGE" = "$IMAGE_URI"
+            echo "❌ Wrong image deployed"
 
-      # Internal cluster health test proves:
-      # DNS -> ClusterIP Service -> Inventory Pod -> Spring Boot actuator.
+            echo "Expected: $IMAGE_URI"
+
+            echo "Running : $DEPLOYED_IMAGE"
+
+            exit 1
+
+          fi
+
+          echo "✅ Correct image running"
+          echo "   $DEPLOYED_IMAGE"
+
+
+      # ----------------------------------------------------------
+      # VERIFY READY REPLICAS
+      # ----------------------------------------------------------
+
+      - name: Verify ready Pods
+        run: |
+          READY="$(kubectl get deployment \
+            "$K8S_DEPLOYMENT" \
+            -n "$K8S_NAMESPACE" \
+            -o jsonpath='{.status.readyReplicas}')"
+
+          DESIRED="$(kubectl get deployment \
+            "$K8S_DEPLOYMENT" \
+            -n "$K8S_NAMESPACE" \
+            -o jsonpath='{.spec.replicas}')"
+
+          if [[ "${READY:-0}" != "$DESIRED" ]]
+          then
+
+            echo "❌ Pods are not fully Ready"
+
+            echo "Ready   : ${READY:-0}"
+
+            echo "Desired : $DESIRED"
+
+            kubectl get pods \
+              -n "$K8S_NAMESPACE" \
+              -l app="$SERVICE_NAME" \
+              -o wide
+
+            exit 1
+
+          fi
+
+          echo "✅ Pods Ready: ${READY}/${DESIRED}"
+
+
+      # ----------------------------------------------------------
+      # APPLICATION HEALTH
+      #
+      # Temporary Pod:
+      #
+      # curl Pod
+      #    ↓
+      # Kubernetes DNS
+      #    ↓
+      # inventoryservice:8081
+      #    ↓
+      # Service
+      #    ↓
+      # Inventory Pod
+      #    ↓
+      # /actuator/health
+      # ----------------------------------------------------------
+
       - name: Verify Inventory application health
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           TEST_POD="inventory-health-${GITHUB_RUN_ID}"
 
-          kubectl run "$TEST_POD" \
+          cleanup()
+          {
+            kubectl delete pod \
+              "$TEST_POD" \
+              -n "$K8S_NAMESPACE" \
+              --ignore-not-found \
+              > /dev/null 2>&1 \
+              || true
+          }
+
+          trap cleanup EXIT
+
+          kubectl run \
+            "$TEST_POD" \
             --restart=Never \
             --image=curlimages/curl \
             -n "$K8S_NAMESPACE" \
             --command -- \
-            curl --fail --silent --show-error \
+            curl \
+            --fail \
+            --silent \
             --retry 5 \
             --retry-delay 3 \
-            "http://inventoryservice:8081/actuator/health"
+            "http://inventoryservice:8081/actuator/health" \
+            > /dev/null
 
           kubectl wait \
             --for=jsonpath='{.status.phase}'=Succeeded \
-            "pod/${TEST_POD}" \
+            pod/"$TEST_POD" \
             -n "$K8S_NAMESPACE" \
-            --timeout=90s
+            --timeout=90s \
+            > /dev/null
 
-          kubectl logs "$TEST_POD" -n "$K8S_NAMESPACE"
-          kubectl delete pod "$TEST_POD" -n "$K8S_NAMESPACE" --ignore-not-found
+          HEALTH="$(kubectl logs \
+            "$TEST_POD" \
+            -n "$K8S_NAMESPACE")"
 
-      - name: Display deployment information
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+          if echo "$HEALTH" | grep -q '"status":"UP"'
+          then
+
+            echo "✅ Inventory health: UP"
+
+          else
+
+            echo "❌ Inventory health check failed"
+
+            echo "$HEALTH"
+
+            exit 1
+
+          fi
+
+
+      # ----------------------------------------------------------
+      # FINAL USEFUL OUTPUT ONLY
+      # ----------------------------------------------------------
+
+      - name: Deployment summary
         run: |
-          echo "----- Kubernetes -----"
-          kubectl get deployment "$K8S_DEPLOYMENT" \
+          REVISION="$(helm history \
+            "$HELM_RELEASE" \
             -n "$K8S_NAMESPACE" \
-            -o wide
+            -o json \
+            | jq -r '.[-1].revision')"
 
-          kubectl get pods \
-            -n "$K8S_NAMESPACE" \
-            -l app="$SERVICE_NAME" \
-            -o wide
-
-          echo "----- Release -----"
-          echo "Service        : ${SERVICE_NAME}"
-          echo "Version        : ${APP_VERSION}"
-          echo "Git Commit     : ${GITHUB_SHA}"
-          echo "Nexus Artifact : ${JAR_NAME}"
-          echo "ECR Image      : ${IMAGE_URI}"
-          echo "ECR Digest     : ${IMAGE_DIGEST}"
-          echo "Helm Release   : ${HELM_RELEASE}"
-          echo "Helm Image Tag : ${APP_VERSION}"
-          echo "EKS Image      : ${IMAGE_URI}"
+          echo ""
+          echo "=============================================="
+          echo "✅ INVENTORY DEPLOYMENT SUCCESSFUL"
+          echo "=============================================="
+          echo "Service       : $SERVICE_NAME"
+          echo "Version       : $APP_VERSION"
+          echo "Git Commit    : $GITHUB_SHA"
+          echo "Nexus JAR     : $JAR_NAME"
+          echo "ECR Image     : $IMAGE_URI"
+          echo "ECR Digest    : $IMAGE_DIGEST"
+          echo "Helm Release  : $HELM_RELEASE"
+          echo "Helm Revision : $REVISION"
+          echo "EKS Cluster   : $EKS_CLUSTER_NAME"
+          echo "Deployment    : $K8S_DEPLOYMENT"
+          echo "Health        : UP"
+          echo "=============================================="
