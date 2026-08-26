@@ -1,5 +1,18 @@
 name: Inventory Service CI/CD
 
+# ============================================================
+# TRIGGERS
+#
+# push main:
+#   Full CI/CD and EKS deployment.
+#
+# pull_request -> main:
+#   Validation only. Nothing is published or deployed.
+#
+# workflow_dispatch:
+#   Manual execution. Deployment job is restricted to main.
+# ============================================================
+
 on:
   push:
     branches:
@@ -11,15 +24,20 @@ on:
 
   workflow_dispatch:
 
-# Prevent two Inventory deployments from running at the same time.
+
+# Prevent two deployments of the same branch from overlapping.
 concurrency:
   group: inventoryservice-${{ github.ref }}
   cancel-in-progress: false
 
-# id-token: write is required for GitHub OIDC -> AWS.
+
+# Required for:
+# contents: read  -> checkout repositories
+# id-token: write -> GitHub OIDC authentication with AWS
 permissions:
   contents: read
   id-token: write
+
 
 env:
   SERVICE_NAME: inventoryservice
@@ -44,14 +62,19 @@ env:
 
 jobs:
 
-  # ============================================================
-  # PULL REQUEST
-  # Only validates code.
-  # It NEVER publishes artifacts or deploys to EKS.
-  # ============================================================
+  # ==========================================================
+  # PULL REQUEST VALIDATION
+  #
+  # PR:
+  # source -> test -> SonarQube
+  #
+  # No Nexus publication.
+  # No ECR image.
+  # No EKS deployment.
+  # ==========================================================
 
   pr-validation:
-    name: PR Validation - No Deployment
+    name: Validate Inventory Pull Request
 
     if: github.event_name == 'pull_request'
 
@@ -75,44 +98,88 @@ jobs:
           cache: maven
 
 
-      - name: Run tests
-        run: |
-          chmod +x mvnw
+      - name: Prepare Maven
+        run: chmod +x mvnw
 
+
+      - name: Run tests
+        env:
+          NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+
+        run: |
           if ./mvnw \
             -q \
             --batch-mode \
             --no-transfer-progress \
+            -s .mvn/nexus-settings.xml \
             clean test \
-            > /tmp/tests.log 2>&1
+            > /tmp/maven-test.log 2>&1
           then
-            echo "✅ Maven tests passed"
+            echo "Maven tests passed"
           else
-            echo "❌ Maven tests failed"
-            tail -n 100 /tmp/tests.log
+            echo "Maven tests failed"
+            tail -n 80 /tmp/maven-test.log
             exit 1
           fi
 
 
-  # ============================================================
-  # MAIN BRANCH
+      - name: SonarQube analysis
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+          NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+
+        run: |
+          if ./mvnw \
+            -q \
+            --batch-mode \
+            --no-transfer-progress \
+            -s .mvn/nexus-settings.xml \
+            org.sonarsource.scanner.maven:sonar-maven-plugin:5.7.0.6970:sonar \
+            -Dsonar.projectKey="$SONAR_PROJECT_KEY" \
+            -Dsonar.projectName="$SONAR_PROJECT_NAME" \
+            -Dsonar.host.url="$SONAR_HOST_URL" \
+            -Dsonar.token="$SONAR_TOKEN" \
+            > /tmp/sonar.log 2>&1
+          then
+            echo "SonarQube analysis completed"
+          else
+            echo "SonarQube analysis failed"
+            tail -n 80 /tmp/sonar.log
+            exit 1
+          fi
+
+
+  # ==========================================================
+  # MAIN BRANCH DEPLOYMENT
   #
-  # push main
-  #      ↓
-  # Maven
-  #      ↓
-  # SonarQube
-  #      ↓
-  # Nexus
-  #      ↓
+  # source
+  #   |
+  #   v
+  # Maven tests
+  #   |
+  #   v
+  # versioned JAR
+  #   |
+  #   +----> SonarQube
+  #   |
+  #   +----> Nexus
+  #   |
+  #   v
   # Docker
-  #      ↓
+  #   |
+  #   v
   # ECR
-  #      ↓
+  #   |
+  #   v
   # Helm
-  #      ↓
-  # EKS Rolling Deployment
-  # ============================================================
+  #   |
+  #   v
+  # EKS rolling deployment
+  # ==========================================================
 
   deploy-main:
     name: Build and Deploy Inventory to EKS
@@ -128,9 +195,9 @@ jobs:
 
     steps:
 
-      # ----------------------------------------------------------
+      # ========================================================
       # SOURCE
-      # ----------------------------------------------------------
+      # ========================================================
 
       - name: Checkout Inventory source
         uses: actions/checkout@v4
@@ -138,9 +205,9 @@ jobs:
           fetch-depth: 0
 
 
-      # ----------------------------------------------------------
-      # JAVA
-      # ----------------------------------------------------------
+      # ========================================================
+      # JAVA / MAVEN
+      # ========================================================
 
       - name: Setup Java 21
         uses: actions/setup-java@v4
@@ -150,20 +217,6 @@ jobs:
           cache: maven
 
 
-      # ----------------------------------------------------------
-      # VERSION
-      #
-      # Same version will be used for:
-      #
-      # Maven JAR
-      # Nexus
-      # SonarQube
-      # Docker
-      # ECR
-      # Helm
-      # EKS
-      # ----------------------------------------------------------
-
       - name: Generate application version
         run: |
           chmod +x mvnw
@@ -172,7 +225,7 @@ jobs:
 
           echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
 
-          echo "🚀 Version: $APP_VERSION"
+          echo "Application version: $APP_VERSION"
 
 
       - name: Set Maven version
@@ -184,21 +237,17 @@ jobs:
             versions:set \
             -DnewVersion="$APP_VERSION" \
             -DgenerateBackupPoms=false \
-            > /tmp/version.log 2>&1
+            > /tmp/maven-version.log 2>&1
           then
-            echo "✅ Maven version configured"
+            echo "Maven version configured"
           else
-            echo "❌ Maven version configuration failed"
-            tail -n 80 /tmp/version.log
+            echo "Maven version configuration failed"
+            tail -n 60 /tmp/maven-version.log
             exit 1
           fi
 
 
-      # ----------------------------------------------------------
-      # TEST THROUGH NEXUS
-      # ----------------------------------------------------------
-
-      - name: Run Maven tests through Nexus
+      - name: Run tests through Nexus
         env:
           NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
@@ -210,19 +259,19 @@ jobs:
             --no-transfer-progress \
             -s .mvn/nexus-settings.xml \
             clean test \
-            > /tmp/tests.log 2>&1
+            > /tmp/maven-test.log 2>&1
           then
-            echo "✅ Tests passed"
+            echo "Maven tests passed"
           else
-            echo "❌ Tests failed"
-            tail -n 100 /tmp/tests.log
+            echo "Maven tests failed"
+            tail -n 80 /tmp/maven-test.log
             exit 1
           fi
 
 
-      # ----------------------------------------------------------
-      # BUILD JAR
-      # ----------------------------------------------------------
+      # ========================================================
+      # BUILD
+      # ========================================================
 
       - name: Build application JAR
         run: |
@@ -232,33 +281,33 @@ jobs:
             --no-transfer-progress \
             package \
             -DskipTests \
-            > /tmp/package.log 2>&1
+            > /tmp/maven-package.log 2>&1
           then
 
             JAR_NAME="${SERVICE_NAME}-${APP_VERSION}.jar"
 
-            test -f "target/${JAR_NAME}"
+            test -f "target/$JAR_NAME"
 
             echo "JAR_NAME=$JAR_NAME" >> "$GITHUB_ENV"
 
-            echo "✅ JAR: $JAR_NAME"
+            echo "JAR built: $JAR_NAME"
 
           else
 
-            echo "❌ JAR build failed"
+            echo "JAR build failed"
 
-            tail -n 100 /tmp/package.log
+            tail -n 80 /tmp/maven-package.log
 
             exit 1
 
           fi
 
 
-      # ----------------------------------------------------------
+      # ========================================================
       # SONARQUBE
-      # ----------------------------------------------------------
+      # ========================================================
 
-      - name: SonarQube analysis
+      - name: Run SonarQube analysis
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
@@ -280,25 +329,19 @@ jobs:
             -Dsonar.token="$SONAR_TOKEN" \
             > /tmp/sonar.log 2>&1
           then
-
-            echo "✅ SonarQube analysis completed"
-
+            echo "SonarQube analysis completed"
           else
-
-            echo "❌ SonarQube analysis failed"
-
-            tail -n 100 /tmp/sonar.log
-
+            echo "SonarQube analysis failed"
+            tail -n 80 /tmp/sonar.log
             exit 1
-
           fi
 
 
-      # ----------------------------------------------------------
-      # NEXUS ARTIFACT
-      # ----------------------------------------------------------
+      # ========================================================
+      # NEXUS
+      # ========================================================
 
-      - name: Publish JAR to Nexus
+      - name: Publish artifact to Nexus
         env:
           NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
@@ -313,36 +356,31 @@ jobs:
             -DskipTests \
             > /tmp/nexus.log 2>&1
           then
-
-            echo "✅ Nexus artifact published"
-            echo "   ${SERVICE_NAME}:${APP_VERSION}"
-
+            echo "Nexus artifact published: $JAR_NAME"
           else
-
-            echo "❌ Nexus publish failed"
-
-            tail -n 100 /tmp/nexus.log
-
+            echo "Nexus publication failed"
+            tail -n 80 /tmp/nexus.log
             exit 1
-
           fi
 
 
-      # ----------------------------------------------------------
+      # ========================================================
       # AWS OIDC
       #
-      # GitHub
-      #    ↓
-      # OIDC Token
-      #    ↓
+      # GitHub Actions
+      #       |
+      #       v
+      # GitHub OIDC token
+      #       |
+      #       v
       # AWS STS
-      #    ↓
-      # boutique-github-actions-backend IAM Role
-      # ----------------------------------------------------------
+      #       |
+      #       v
+      # boutique-github-actions-backend
+      # ========================================================
 
-      - name: Authenticate to AWS using OIDC
+      - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6.2.3
-
         with:
           role-to-assume: ${{ secrets.AWS_GITHUB_ROLE_ARN }}
 
@@ -353,21 +391,22 @@ jobs:
           allowed-account-ids: "663130434910"
 
 
-      - name: Verify AWS access
+      - name: Validate AWS access
         run: |
-          AWS_ARN="$(aws sts get-caller-identity \
-            --query Arn \
+          ACCOUNT="$(aws sts get-caller-identity \
+            --query Account \
             --output text)"
 
-          echo "✅ AWS authenticated"
-          echo "   $AWS_ARN"
+          test "$ACCOUNT" = "$AWS_ACCOUNT_ID"
+
+          echo "AWS authentication verified"
 
 
-      # ----------------------------------------------------------
-      # VERIFY ECR
-      # ----------------------------------------------------------
+      # ========================================================
+      # ECR
+      # ========================================================
 
-      - name: Verify ECR repository
+      - name: Validate ECR repository
         run: |
           ECR_URI="$(aws ecr describe-repositories \
             --repository-names "$ECR_REPOSITORY" \
@@ -375,23 +414,19 @@ jobs:
             --query 'repositories[0].repositoryUri' \
             --output text)"
 
-          echo "✅ ECR repository"
-          echo "   $ECR_URI"
+          test -n "$ECR_URI"
+
+          echo "ECR repository verified: $ECR_REPOSITORY"
 
 
-      # ----------------------------------------------------------
-      # ECR LOGIN
-      # ----------------------------------------------------------
-
-      - name: Login to Amazon ECR
+      - name: Login to ECR
         id: ecr
-
         uses: aws-actions/amazon-ecr-login@v2
 
 
-      # ----------------------------------------------------------
-      # DOCKER BUILD
-      # ----------------------------------------------------------
+      # ========================================================
+      # DOCKER
+      # ========================================================
 
       - name: Build Docker image
         env:
@@ -407,53 +442,36 @@ jobs:
           echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
 
           if docker build \
-            -q \
-            --label "org.opencontainers.image.version=${APP_VERSION}" \
-            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --quiet \
+            --label "org.opencontainers.image.version=$APP_VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             -t "$IMAGE_URI" \
             . \
-            > /tmp/docker-image-id \
-            2> /tmp/docker.log
+            > /tmp/docker-build.log 2>&1
           then
-
-            echo "✅ Docker image built"
-            echo "   $IMAGE_URI"
-
+            echo "Docker image built: $IMAGE_URI"
           else
-
-            echo "❌ Docker build failed"
-
-            tail -n 100 /tmp/docker.log
-
+            echo "Docker build failed"
+            tail -n 80 /tmp/docker-build.log
             exit 1
-
           fi
 
 
-      # ==========================================================
-      # TRIVY
+      # Trivy intentionally disabled.
       #
-      # DISABLED FOR NOW.
+      # It will later be inserted here:
       #
-      # Later:
-      #
-      # Docker
-      #   ↓
+      # Docker build
+      #    |
+      #    v
       # Trivy
-      #   ↓
-      # JSON / HTML report
-      #   ↓
-      # S3
-      #   ↓
-      # security gate
-      #   ↓
-      # ECR
-      # ==========================================================
+      #    |
+      #    v
+      # S3 report
+      #    |
+      #    v
+      # ECR push
 
-
-      # ----------------------------------------------------------
-      # PUSH IMAGE
-      # ----------------------------------------------------------
 
       - name: Push Docker image to ECR
         run: |
@@ -462,26 +480,15 @@ jobs:
             "$IMAGE_URI" \
             > /tmp/ecr-push.log 2>&1
           then
-
-            echo "✅ Image pushed to ECR"
-            echo "   $IMAGE_URI"
-
+            echo "ECR image pushed: $IMAGE_URI"
           else
-
-            echo "❌ ECR push failed"
-
-            tail -n 100 /tmp/ecr-push.log
-
+            echo "ECR image push failed"
+            tail -n 80 /tmp/ecr-push.log
             exit 1
-
           fi
 
 
-      # ----------------------------------------------------------
-      # IMAGE DIGEST
-      # ----------------------------------------------------------
-
-      - name: Verify ECR image
+      - name: Validate ECR image
         run: |
           IMAGE_DIGEST="$(aws ecr describe-images \
             --repository-name "$ECR_REPOSITORY" \
@@ -496,33 +503,27 @@ jobs:
 
           echo "IMAGE_DIGEST=$IMAGE_DIGEST" >> "$GITHUB_ENV"
 
-          echo "✅ ECR image verified"
-          echo "   Digest: $IMAGE_DIGEST"
+          echo "ECR image verified"
 
 
-      # ----------------------------------------------------------
-      # KUBECTL
-      # ----------------------------------------------------------
+      # ========================================================
+      # KUBERNETES CLIENTS
+      # ========================================================
 
       - name: Setup kubectl
         uses: azure/setup-kubectl@v5.1.0
 
 
-      # ----------------------------------------------------------
-      # HELM
-      # ----------------------------------------------------------
-
       - name: Setup Helm
         uses: azure/setup-helm@v5.0.0
 
 
-      # ----------------------------------------------------------
-      # CENTRAL PLATFORM REPOSITORY
-      # ----------------------------------------------------------
+      # ========================================================
+      # PLATFORM / HELM REPOSITORY
+      # ========================================================
 
       - name: Checkout platform repository
         uses: actions/checkout@v4
-
         with:
           repository: ${{ env.PLATFORM_REPOSITORY }}
 
@@ -531,35 +532,58 @@ jobs:
           persist-credentials: false
 
 
-      # ----------------------------------------------------------
-      # VALIDATE HELM
-      # ----------------------------------------------------------
+      # ========================================================
+      # HELM VALIDATION
+      #
+      # helm lint:
+      #   validates chart structure.
+      #
+      # helm template:
+      #   verifies the exact manifests that would be deployed
+      #   using this workflow's image repository and image tag.
+      # ========================================================
 
-      - name: Validate Inventory Helm chart
+      - name: Validate Helm chart
         run: |
+          test -f "$HELM_CHART_PATH/Chart.yaml"
+
+          test -f "$HELM_CHART_PATH/values.yaml"
+
           if helm lint \
             "$HELM_CHART_PATH" \
             > /tmp/helm-lint.log 2>&1
           then
-
-            echo "✅ Helm lint passed"
-
+            echo "Helm lint passed"
           else
-
-            echo "❌ Helm lint failed"
-
-            tail -n 100 /tmp/helm-lint.log
-
+            echo "Helm lint failed"
+            tail -n 80 /tmp/helm-lint.log
             exit 1
-
           fi
 
+          if helm template \
+            "$HELM_RELEASE" \
+            "$HELM_CHART_PATH" \
+            --namespace "$K8S_NAMESPACE" \
+            --set image.repository="$IMAGE_REPOSITORY" \
+            --set image.tag="$APP_VERSION" \
+            > /tmp/inventory-rendered.yaml \
+            2> /tmp/helm-template.log
+          then
+            echo "Helm rendering passed"
+          else
+            echo "Helm rendering failed"
+            tail -n 80 /tmp/helm-template.log
+            exit 1
+          fi
 
-      # ----------------------------------------------------------
-      # CONNECT TO EKS
-      # ----------------------------------------------------------
+          test -s /tmp/inventory-rendered.yaml
 
-      - name: Connect to EKS
+
+      # ========================================================
+      # EKS CONNECTION
+      # ========================================================
+
+      - name: Configure EKS access
         run: |
           aws eks update-kubeconfig \
             --region "$AWS_REGION" \
@@ -570,15 +594,42 @@ jobs:
             "$K8S_NAMESPACE" \
             > /dev/null
 
-          echo "✅ Connected to EKS"
-          echo "   $EKS_CLUSTER_NAME"
+          test "$(kubectl auth can-i get deployments \
+            -n "$K8S_NAMESPACE")" = "yes"
+
+          test "$(kubectl auth can-i patch deployments \
+            -n "$K8S_NAMESPACE")" = "yes"
+
+          echo "EKS access verified"
 
 
-      # ----------------------------------------------------------
-      # SHOW CURRENT VERSION BEFORE DEPLOYMENT
-      # ----------------------------------------------------------
+      # ========================================================
+      # SHARED RUNTIME DEPENDENCIES
+      #
+      # These are used by Inventory but are NOT owned by the
+      # Inventory Helm release.
+      # ========================================================
 
-      - name: Show current deployment
+      - name: Validate shared database resources
+        run: |
+          kubectl get secret \
+            boutique-rds-credentials \
+            -n "$K8S_NAMESPACE" \
+            > /dev/null
+
+          kubectl get secretproviderclass \
+            boutique-rds-secrets \
+            -n "$K8S_NAMESPACE" \
+            > /dev/null
+
+          echo "Shared database resources verified"
+
+
+      # ========================================================
+      # CURRENT DEPLOYMENT
+      # ========================================================
+
+      - name: Capture current deployment
         run: |
           CURRENT_IMAGE="$(kubectl get deployment \
             "$K8S_DEPLOYMENT" \
@@ -586,70 +637,48 @@ jobs:
             -o jsonpath='{.spec.template.spec.containers[0].image}' \
             2>/dev/null || true)"
 
-          if [[ -z "$CURRENT_IMAGE" ]]
-          then
-            CURRENT_IMAGE="not-deployed"
-          fi
-
-          echo "Current : $CURRENT_IMAGE"
-          echo "New     : $IMAGE_URI"
-
-
-      # ==========================================================
-      # EKS DEPLOYMENT
-      #
-      # IMPORTANT:
-      #
-      # We DO NOT delete all old Pods first.
-      #
-      # Correct Kubernetes production behavior:
-      #
-      # Old ReplicaSet
-      #      ↓
-      # New ReplicaSet created
-      #      ↓
-      # New Pods start
-      #      ↓
-      # readinessProbe passes
-      #      ↓
-      # Old Pods terminate
-      #
-      #
-      # --atomic
-      #
-      # If new release fails:
-      #
-      # New version
-      #      ↓
-      # unhealthy
-      #      ↓
-      # Helm automatically rolls back
-      #      ↓
-      # previous working revision restored
-      #
-      #
-      # --cleanup-on-fail
-      #
-      # Removes resources created by failed upgrade.
-      #
-      #
-      # --history-max 5
-      #
-      # Keeps rollback history.
-      # ==========================================================
-
-      - name: Rolling deploy to EKS with automatic rollback
-        run: |
-          PREVIOUS_REVISION="$(helm history \
+          CURRENT_REVISION="$(helm history \
             "$HELM_RELEASE" \
             -n "$K8S_NAMESPACE" \
             -o json \
             2>/dev/null \
             | jq -r '.[-1].revision // "none"' \
-            || echo "none")"
+            || true)"
 
-          echo "Previous Helm revision: $PREVIOUS_REVISION"
+          echo "Previous image: ${CURRENT_IMAGE:-not-deployed}"
+          echo "Previous Helm revision: ${CURRENT_REVISION:-none}"
 
+
+      # ========================================================
+      # HELM DEPLOYMENT
+      #
+      # A new immutable image tag changes Deployment podTemplate.
+      #
+      # Kubernetes therefore creates a NEW ReplicaSet.
+      #
+      # Existing Pods remain available while new Pods start.
+      #
+      # readinessProbe must pass before old Pods are removed.
+      #
+      # --atomic:
+      #   rollback automatically when the new release fails.
+      #
+      # --cleanup-on-fail:
+      #   remove resources created by a failed upgrade.
+      #
+      # --history-max:
+      #   retain previous Helm revisions for rollback.
+      #
+      # We intentionally DO NOT run:
+      #
+      # kubectl delete pod ...
+      #
+      # because manually deleting all old Pods first destroys
+      # availability and defeats Kubernetes rolling deployment.
+      # ========================================================
+
+      - name: Deploy Inventory with Helm
+        run: |
           if helm upgrade \
             --install \
             "$HELM_RELEASE" \
@@ -664,17 +693,13 @@ jobs:
             --timeout 5m \
             > /tmp/helm-deploy.log 2>&1
           then
-
-            echo "✅ Helm deployment completed"
-
+            echo "Helm deployment completed"
           else
 
-            echo "❌ EKS deployment failed"
-            echo "↩️ Helm atomic rollback triggered"
+            echo "Helm deployment failed"
 
-            tail -n 120 /tmp/helm-deploy.log
+            tail -n 100 /tmp/helm-deploy.log
 
-            echo ""
             echo "Current Inventory Pods:"
 
             kubectl get pods \
@@ -688,11 +713,11 @@ jobs:
           fi
 
 
-      # ----------------------------------------------------------
-      # VERIFY ROLLOUT
-      # ----------------------------------------------------------
+      # ========================================================
+      # ROLLOUT VALIDATION
+      # ========================================================
 
-      - name: Verify new Inventory Pods
+      - name: Validate Kubernetes rollout
         run: |
           if kubectl rollout status \
             deployment/"$K8S_DEPLOYMENT" \
@@ -700,25 +725,22 @@ jobs:
             --timeout=180s \
             > /tmp/rollout.log 2>&1
           then
-
-            echo "✅ Kubernetes rollout completed"
-
+            echo "Kubernetes rollout completed"
           else
-
-            echo "❌ Kubernetes rollout failed"
-
-            tail -n 100 /tmp/rollout.log
-
+            echo "Kubernetes rollout failed"
+            tail -n 80 /tmp/rollout.log
             exit 1
-
           fi
 
 
-      # ----------------------------------------------------------
-      # VERIFY EXACT IMAGE
-      # ----------------------------------------------------------
+      # ========================================================
+      # IMAGE VALIDATION
+      #
+      # This proves EKS is running exactly the immutable image
+      # generated by this workflow.
+      # ========================================================
 
-      - name: Verify deployed image
+      - name: Validate deployed image
         run: |
           DEPLOYED_IMAGE="$(kubectl get deployment \
             "$K8S_DEPLOYMENT" \
@@ -727,26 +749,19 @@ jobs:
 
           if [[ "$DEPLOYED_IMAGE" != "$IMAGE_URI" ]]
           then
-
-            echo "❌ Wrong image deployed"
-
-            echo "Expected: $IMAGE_URI"
-
-            echo "Running : $DEPLOYED_IMAGE"
-
+            echo "Expected image: $IMAGE_URI"
+            echo "Deployed image: $DEPLOYED_IMAGE"
             exit 1
-
           fi
 
-          echo "✅ Correct image running"
-          echo "   $DEPLOYED_IMAGE"
+          echo "Deployed image verified"
 
 
-      # ----------------------------------------------------------
-      # VERIFY READY REPLICAS
-      # ----------------------------------------------------------
+      # ========================================================
+      # POD VALIDATION
+      # ========================================================
 
-      - name: Verify ready Pods
+      - name: Validate ready replicas
         run: |
           READY="$(kubectl get deployment \
             "$K8S_DEPLOYMENT" \
@@ -760,12 +775,8 @@ jobs:
 
           if [[ "${READY:-0}" != "$DESIRED" ]]
           then
-
-            echo "❌ Pods are not fully Ready"
-
-            echo "Ready   : ${READY:-0}"
-
-            echo "Desired : $DESIRED"
+            echo "Ready replicas: ${READY:-0}"
+            echo "Desired replicas: $DESIRED"
 
             kubectl get pods \
               -n "$K8S_NAMESPACE" \
@@ -773,31 +784,33 @@ jobs:
               -o wide
 
             exit 1
-
           fi
 
-          echo "✅ Pods Ready: ${READY}/${DESIRED}"
+          echo "Ready replicas: ${READY}/${DESIRED}"
 
 
-      # ----------------------------------------------------------
+      # ========================================================
       # APPLICATION HEALTH
       #
-      # Temporary Pod:
-      #
-      # curl Pod
-      #    ↓
+      # temporary curl Pod
+      #       |
+      #       v
       # Kubernetes DNS
-      #    ↓
+      #       |
+      #       v
       # inventoryservice:8081
-      #    ↓
-      # Service
-      #    ↓
+      #       |
+      #       v
+      # ClusterIP Service
+      #       |
+      #       v
       # Inventory Pod
-      #    ↓
+      #       |
+      #       v
       # /actuator/health
-      # ----------------------------------------------------------
+      # ========================================================
 
-      - name: Verify Inventory application health
+      - name: Validate application health
         run: |
           TEST_POD="inventory-health-${GITHUB_RUN_ID}"
 
@@ -838,47 +851,36 @@ jobs:
             "$TEST_POD" \
             -n "$K8S_NAMESPACE")"
 
-          if echo "$HEALTH" | grep -q '"status":"UP"'
-          then
+          echo "$HEALTH" | grep -q '"status":"UP"'
 
-            echo "✅ Inventory health: UP"
-
-          else
-
-            echo "❌ Inventory health check failed"
-
-            echo "$HEALTH"
-
-            exit 1
-
-          fi
+          echo "Inventory application health: UP"
 
 
-      # ----------------------------------------------------------
-      # FINAL USEFUL OUTPUT ONLY
-      # ----------------------------------------------------------
+      # ========================================================
+      # FINAL OUTPUT
+      #
+      # Only information useful for traceability.
+      # ========================================================
 
       - name: Deployment summary
         run: |
-          REVISION="$(helm history \
+          HELM_REVISION="$(helm history \
             "$HELM_RELEASE" \
             -n "$K8S_NAMESPACE" \
             -o json \
             | jq -r '.[-1].revision')"
 
-          echo ""
-          echo "=============================================="
-          echo "✅ INVENTORY DEPLOYMENT SUCCESSFUL"
-          echo "=============================================="
-          echo "Service       : $SERVICE_NAME"
+          echo "----------------------------------------"
+          echo "Inventory deployment completed"
+          echo "----------------------------------------"
           echo "Version       : $APP_VERSION"
-          echo "Git Commit    : $GITHUB_SHA"
-          echo "Nexus JAR     : $JAR_NAME"
-          echo "ECR Image     : $IMAGE_URI"
-          echo "ECR Digest    : $IMAGE_DIGEST"
-          echo "Helm Release  : $HELM_RELEASE"
-          echo "Helm Revision : $REVISION"
-          echo "EKS Cluster   : $EKS_CLUSTER_NAME"
+          echo "Git commit    : $GITHUB_SHA"
+          echo "Nexus artifact: $JAR_NAME"
+          echo "ECR image     : $IMAGE_URI"
+          echo "ECR digest    : $IMAGE_DIGEST"
+          echo "Helm release  : $HELM_RELEASE"
+          echo "Helm revision : $HELM_REVISION"
+          echo "EKS cluster   : $EKS_CLUSTER_NAME"
           echo "Deployment    : $K8S_DEPLOYMENT"
           echo "Health        : UP"
-          echo "=============================================="
+          echo "----------------------------------------"
